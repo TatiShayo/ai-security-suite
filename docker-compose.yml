@@ -1,0 +1,30 @@
+services:
+  promptwall:
+    image: golang:1.22-alpine
+    working_dir: /app
+    volumes:
+      - ../promptwall:/app
+      - audit_logs:/var/log/ai-sec
+    command: go run ./cmd/promptwall --addr :8080 --audit-log /var/log/ai-sec/audit.jsonl
+    ports:
+      - "8080:8080"
+
+  mcp-guard:
+    image: golang:1.22-alpine
+    working_dir: /app
+    volumes:
+      - ../mcp-guard:/app
+      - audit_logs:/var/log/ai-sec
+    command: go run ./cmd/mcp-guard --addr :8090 --audit-log /var/log/ai-sec/audit.jsonl
+    ports:
+      - "8090:8090"
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    ports:
+      - "3001:3000"
+    volumes:
+      - ../ai-siem/dashboards:/var/lib/grafana/dashboards
+
+volumes:
+  audit_logs:

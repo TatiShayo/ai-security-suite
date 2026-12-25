@@ -1,0 +1,4 @@
+suite_audit.jsonl
+suite_report.sarif
+__pycache__/
+.env

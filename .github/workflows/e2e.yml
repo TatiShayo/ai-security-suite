@@ -1,0 +1,35 @@
+name: End-to-end
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ai-security-suite
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Clone sibling repositories (matching branch if there is one)
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          for repo in zero-trust-rag-lab mcp-guard promptwall redteam-ai ai-siem; do
+            url="https://github.com/$OWNER/$repo"
+            git clone --depth 1 --branch "$BRANCH" "$url" "$repo" 2>/dev/null || git clone --depth 1 "$url" "$repo"
+          done
+      - run: python ai-security-suite/run_suite_demo.py

@@ -1,30 +1,50 @@
+# Expects mcp-guard, promptwall and ai-siem cloned next to this repository.
+# Ports are published on localhost only: the proxies do not authenticate callers.
+x-go: &go
+  image: golang:1-alpine
+  working_dir: /app
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   promptwall:
-    image: golang:1.22-alpine
-    working_dir: /app
+    <<: *go
     volumes:
-      - ../promptwall:/app
+      - ../promptwall:/app:ro
       - audit_logs:/var/log/ai-sec
-    command: go run ./cmd/promptwall --addr :8080 --audit-log /var/log/ai-sec/audit.jsonl
-    ports:
-      - "8080:8080"
+    # Linux: Ollama listens on 127.0.0.1 by default; set OLLAMA_HOST or LLM_UPSTREAM.
+    command: go run ./cmd/promptwall --addr :8080 --upstream ${LLM_UPSTREAM:-http://host.docker.internal:11434} --audit-log /var/log/ai-sec/audit.jsonl
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8080:8080"]
 
   mcp-guard:
-    image: golang:1.22-alpine
-    working_dir: /app
+    <<: *go
+    environment:
+      # Set to 16+ characters to enable POST /mcp/approve.
+      MCP_GUARD_ADMIN_TOKEN: ${MCP_GUARD_ADMIN_TOKEN:-}
     volumes:
-      - ../mcp-guard:/app
+      - ../mcp-guard:/app:ro
       - audit_logs:/var/log/ai-sec
-    command: go run ./cmd/mcp-guard --addr :8090 --audit-log /var/log/ai-sec/audit.jsonl
-    ports:
-      - "8090:8090"
+      - pins:/var/lib/mcp-guard
+    command: go run ./cmd/mcp-guard --addr :8090 --pins /var/lib/mcp-guard/pins.json --audit-log /var/log/ai-sec/audit.jsonl
+    ports: ["127.0.0.1:8090:8090"]
+
+  # One-shot detection run: docker compose --profile siem run --rm ai-siem
+  ai-siem:
+    <<: *go
+    profiles: [siem]
+    volumes:
+      - ../ai-siem:/app:ro
+      - audit_logs:/var/log/ai-sec:ro
+    command: go run ./cmd/ai-siem --input /var/log/ai-sec/audit.jsonl
 
   grafana:
     image: grafana/grafana-oss:latest
-    ports:
-      - "3001:3000"
+    ports: ["127.0.0.1:3001:3000"]
     volumes:
-      - ../ai-siem/dashboards:/var/lib/grafana/dashboards
+      # Not provisioned yet: import the JSON by hand (see ROADMAP.md).
+      - ../ai-siem/dashboards:/var/lib/grafana/dashboards:ro
 
 volumes:
   audit_logs:
+  pins:

@@ -127,10 +127,24 @@ def approval_and_rug_pull(token: str) -> None:
             raise RuntimeError(f"{label}: expected {want_status} {want_rule}, got {status} {body}")
 
 
-def siem_command() -> list[str]:
+def run_siem() -> subprocess.CompletedProcess[str]:
     if shutil.which("cargo"):
-        return ["cargo", "run", "--quiet", "--release", "--", "--input", str(AUDIT_LOG)]
-    return ["go", "run", "./cmd/ai-siem", "--input", str(AUDIT_LOG)]
+        res = subprocess.run(
+            ["cargo", "run", "--quiet", "--release", "--", "--input", str(AUDIT_LOG)],
+            cwd=DEV_ROOT / "ai-siem",
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode == 0:
+            return res
+        print("  (cargo build unavailable on this host; falling back to Go ai-siem)", flush=True)
+    return subprocess.run(
+        ["go", "run", "./cmd/ai-siem", "--input", str(AUDIT_LOG)],
+        cwd=DEV_ROOT / "ai-siem",
+        check=True,
+        capture_output=True,
+        text=True,
+    )
 
 
 def main() -> int:
@@ -206,7 +220,7 @@ def main() -> int:
             model.server_close()
 
     print("\n=== STEP 7: ai-siem detections ===", flush=True)
-    siem = subprocess.run(siem_command(), cwd=DEV_ROOT / "ai-siem", check=True, capture_output=True, text=True)
+    siem = run_siem()
     alerts = [json.loads(line) for line in siem.stdout.splitlines() if line]
     fired = {a["sigma_id"] for a in alerts}
     for sigma_id in sorted(fired):

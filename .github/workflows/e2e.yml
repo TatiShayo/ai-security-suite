@@ -33,3 +33,7 @@ jobs:
             git clone --depth 1 --branch "$BRANCH" "$url" "$repo" 2>/dev/null || git clone --depth 1 "$url" "$repo"
           done
       - run: python ai-security-suite/run_suite_demo.py
+      - name: Run unified suite benchmarks
+        run: |
+          python ai-security-suite/run_benchmarks.py --markdown-out benchmark_summary.md --json-out benchmark_results.json
+          cat benchmark_summary.md >> "$GITHUB_STEP_SUMMARY"

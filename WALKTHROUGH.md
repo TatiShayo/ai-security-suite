@@ -29,5 +29,5 @@ The audit of each service is in that repository's `WALKTHROUGH.md`.
 ## Not verified
 
 - `docker compose config` accepts the file, but the containers were not started and the image tags were not pulled.
-- The Colab cell's server flags were checked against the published `llama-cpp-python` package, but the cell was not run. Model names were not checked.
+- The Colab cell's server flags were checked against the published `llama-cpp-python` package, and `bartowski/huihui-ai_Qwen3-14B-abliterated-GGUF` (`Q4_K_M`) was verified against the Hugging Face API, but the cell has not been run on a Colab GPU.
 - The demo was run on Linux only.
